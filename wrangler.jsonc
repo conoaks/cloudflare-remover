@@ -1,0 +1,44 @@
+/**
+ * CF-ZT-Logoff: reclaims Cloudflare Zero Trust seats from WARP devices that stay connected but
+ * barely touch the Access app that matters. See README.md for the full mechanism.
+ *
+ * Config reference: https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cloudflare-remover",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-11-15",
+	"observability": {
+		"enabled": true
+	},
+	/**
+	 * Runs the seat-expiration check, DEX toggle-based device revoke, and registration cleanup
+	 * once a day. Keep this at daily or more frequent, the toggle-off staleness check relies on
+	 * a lookback window comfortably inside DEX's 7-day query cap (see README).
+	 * https://developers.cloudflare.com/workers/configuration/cron-triggers/
+	 */
+	"triggers": {
+		"crons": ["0 8 * * *"]
+	},
+	/**
+	 * Non-sensitive behavior settings, versioned here rather than set by hand. These are the source
+	 * of truth: every `wrangler deploy` (and every Workers Builds / Deploy-button deploy) replaces
+	 * the Worker's plain-text variables with exactly this block, so editing any of them in the
+	 * dashboard is a temporary override that the next deploy undoes. Change them here and redeploy
+	 * to make a change stick.
+	 *
+	 * DRY_RUN ships as "true" deliberately: a fresh deploy logs what it would revoke/delete without
+	 * touching anything. Set it to "false" here (not in the dashboard) once you've reviewed a run's
+	 * logs and want it acting for real.
+	 *
+	 * Secrets (API_TOKEN, ACCOUNT_ID, ADMIN_TOKEN) are NOT listed here, they're set once via
+	 * `wrangler secret put <NAME>` and are left untouched by deploys. See README.md's Setup section
+	 * for the full list and required token permissions.
+	 */
+	"vars": {
+		"REVOKE_INACTIVE_DAYS": "3",
+		"LAST_SEEN_FALLBACK": "false",
+		"DRY_RUN": "true"
+	}
+}
